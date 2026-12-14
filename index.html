@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MELP Correspondence Network</title>
+<style>
+  html { background: #E9E5DC; }
+  body {
+    margin: 0;
+    padding: 24px 16px 48px;
+    color: #464B4D;
+    font: 14px/1.5 'Public Sans', sans-serif;
+  }
+  header { margin-bottom: 32px; }
+  h1 { margin: 0 0 4px; font: 400 24px/1.3 'Libre Baskerville', Georgia, serif; }
+  h2 { margin: 40px 0 16px; font: 400 18px/1.3 'Libre Baskerville', Georgia, serif; }
+  header p { margin: 0; color: #596668; max-width: 75ch; }
+  code { font-size: 12px; }
+
+  .cases { display: flex; flex-wrap: wrap; gap: 32px; align-items: flex-start; }
+  figure { margin: 0; max-width: 100%; }
+  figcaption { margin-bottom: 8px; max-width: 100%; }
+  .case-title {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #596668;
+  }
+  .case-note { margin: 2px 0 6px; font-size: 13px; color: #596668; }
+  figcaption pre {
+    margin: 0;
+    padding: 6px 8px;
+    background: #FEFCF7;
+    border: 1px solid #D0D0CE;
+    border-radius: 4px;
+    font-size: 12px;
+    white-space: pre-wrap;
+  }
+  .graph { border: 1px solid #D0D0CE; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08); }
+
+  /* The sizes under test. The figure takes the graph's width so the caption wraps to it. */
+  .band    { width: calc(100vw - 32px); }
+  .band .graph    { height: 200px; }
+  .quarter, .quarter .graph { width: 50vw; }
+  .quarter .graph { height: 50vh; }
+  .square, .square .graph { width: 360px; }
+  .square .graph  { height: 360px; }
+  .column, .column .graph { width: 280px; }
+  .column .graph  { height: 640px; }
+  .full    { width: calc(100vw - 32px); }
+  .full .graph    { height: 100vh; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Correspondence network: test cases</h1>
+  <p>
+    Each box is its own <code>CorrespondenceNetwork</code> instance, created with the config shown
+    above it. Add <code>?source=dev</code> to the URL to have every instance read from the local
+    Corpora instance. The last box takes its config from the URL: <code>?central=</code>,
+    <code>?share=</code>, <code>?minSize=</code> and <code>?maxSize=</code>, e.g.
+    <a href="?central=LockJ1&amp;maxSize=80#playground">?central=LockJ1&amp;maxSize=80</a>.
+  </p>
+</header>
+
+<main id="sections"></main>
+
+<script type="module">
+import { CorrespondenceNetwork } from './correspondence-network.js';
+
+const params = new URLSearchParams(location.search);
+const number = name => {
+  const n = parseFloat(params.get(name));
+  return Number.isFinite(n) && n >= 0 ? n : undefined;
+};
+
+const shared = {};
+if (params.get('source') === 'dev') {
+  shared.apiUrl = 'http://localhost/api/corpus/62f554a9837071d8c49109de/';
+}
+
+const playground = {};
+if (params.get('central')) playground.centralCorrespondent = params.get('central');
+if (number('share') !== undefined) playground.centerNodeSpaceShare = number('share');
+if (number('minSize')) playground.nodeSizeMin = number('minSize');
+if (number('maxSize')) playground.nodeSizeMax = number('maxSize');
+
+const sections = [
+  {
+    heading: 'Default view',
+    cases: [
+      { size: 'quarter', title: 'Defaults', note: 'Centred on Maria at 10% of the space; nothing emphasised.', config: {} },
+      { size: 'square', title: 'Whole graph', note: 'A share of 0 zooms out to fit everything.', config: { centerNodeSpaceShare: 0 } },
+      { size: 'square', title: 'Maria fills half the space', config: { centerNodeSpaceShare: 0.5 } },
+      { size: 'band', title: 'Thin band', note: 'Space share is measured against the shorter side, here the 200px height.', config: {} },
+    ],
+  },
+  {
+    heading: 'Central correspondents',
+    cases: [
+      { size: 'quarter', title: 'Sir Walter Scott', note: 'Fifteen letters, to Maria and Richard Lovell Edgeworth.', config: { centralCorrespondent: 'ScotW1' } },
+      { size: 'square', title: 'Lovell Edgeworth', note: 'One letter, to Francis Beaufort.', config: { centralCorrespondent: 'EdgeL2' } },
+      { size: 'square', title: 'Maria Edgeworth', note: 'Maria as central correspondent: her whole sub-network is emphasised.', config: { centralCorrespondent: 'EdgeM1' } },
+      { size: 'column', title: 'Étienne Dumont', note: 'A tall, narrow container.', config: { centralCorrespondent: 'DumoE1' } },
+      { size: 'band', title: 'Richard Lovell Edgeworth', note: 'Five correspondents, fitted into a thin band.', config: { centralCorrespondent: 'EdgeR1' } },
+      { size: 'square', title: 'Unknown XML ID', note: 'Falls back to the default view and logs a console warning.', config: { centralCorrespondent: 'NOPE99' } },
+    ],
+  },
+  {
+    heading: 'Appearance and behaviour',
+    cases: [
+      { size: 'quarter', title: 'Wider node size range', config: { nodeSizeMin: 3, nodeSizeMax: 120 } },
+      { size: 'quarter', title: 'Narrow node size range', config: { nodeSizeMin: 8, nodeSizeMax: 24 } },
+      { size: 'quarter', title: 'Intro card open', config: { introCollapsed: false } },
+      {
+        size: 'quarter',
+        title: 'Custom palette and title',
+        note: 'Uses the theme’s “works” colours; other colours keep their defaults.',
+        config: {
+          title: 'Letters of the Lockharts',
+          centralCorrespondent: 'LockJ1',
+          colors: { node: '#9D5D39', nodeOuter: '#EFCEBC', nodeOuterBorder: '#9D5D39', masthead: '#9D5D39' },
+        },
+      },
+      { size: 'square', title: 'No intro card', config: { showIntro: false } },
+      { size: 'square', title: 'Wheel always zooms', note: 'No click needed before the wheel zooms.', config: { wheelZoomRequiresFocus: false } },
+    ],
+  },
+  {
+    heading: 'Playground',
+    id: 'playground',
+    cases: [
+      { size: 'full', title: 'Config from the URL', config: playground },
+    ],
+  },
+];
+
+// Exposed for poking at from the console.
+window.networks = [];
+
+const root = document.getElementById('sections');
+for (const section of sections) {
+  const heading = document.createElement('h2');
+  heading.textContent = section.heading;
+  if (section.id) heading.id = section.id;
+  const list = document.createElement('div');
+  list.className = 'cases';
+  root.append(heading, list);
+
+  for (const testCase of section.cases) {
+    const figure = document.createElement('figure');
+    figure.className = testCase.size;
+    const caption = document.createElement('figcaption');
+    const title = document.createElement('div');
+    title.className = 'case-title';
+    title.textContent = testCase.title;
+    caption.append(title);
+    if (testCase.note) {
+      const note = document.createElement('p');
+      note.className = 'case-note';
+      note.textContent = testCase.note;
+      caption.append(note);
+    }
+    const code = document.createElement('pre');
+    code.textContent = JSON.stringify(testCase.config, null, 1).replace(/\n\s*/g, ' ');
+    caption.append(code);
+
+    const target = document.createElement('div');
+    target.className = 'graph';
+    figure.append(caption, target);
+    list.append(figure);
+
+    const network = new CorrespondenceNetwork(target, { ...shared, ...testCase.config });
+    network.testCase = testCase.title;
+    window.networks.push(network);
+  }
+}
+</script>
+</body>
+</html>
